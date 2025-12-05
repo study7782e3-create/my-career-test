@@ -370,6 +370,9 @@
   </div>
 
 <script>
+  // ⭐ 백엔드 서버 주소 (여기만 바꾸면 됨!)
+  const SERVER_URL = "https://7b42abe8-8b15-4f40-b8ce-f3e7590dabae-00-3jvdn1cxji98v.pike.replit.dev";
+
   const form = document.getElementById("careerForm");
   const loadingArea = document.getElementById("loadingArea");
   const resultTitle = document.getElementById("resultTitle");
@@ -379,17 +382,8 @@
   const reasonText = document.getElementById("reasonText");
   const resetBtn = document.getElementById("resetBtn");
 
-  function fakeMatchScore(name, dreamJob, major, mbti) {
-    let base = 40;
-
-    if (major && dreamJob && dreamJob.includes("엔지니어")) base += 15;
-    if (mbti && (mbti.toUpperCase().includes("N") || mbti.toUpperCase().includes("T"))) base += 10;
-    if (name.length >= 3) base += 5;
-
-    return Math.min(95, Math.max(5, base + (Math.random() * 10 - 5)));
-  }
-
-  form.addEventListener("submit", (e) => {
+  // ⭐ "분석하기" 버튼 눌렀을 때 서버로 POST 요청 보내기
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const name = document.getElementById("name").value.trim();
@@ -399,45 +393,78 @@
     const interest = document.getElementById("interest").value.trim();
     const dreamJob = document.getElementById("dreamJob").value.trim();
 
+    if (!name || !gender || !major || !dreamJob) {
+      alert("이름, 성별, 전공, 희망 직종은 반드시 입력해주세요!");
+      return;
+    }
+
+    // 로딩 문구 보이기
     loadingArea.style.display = "flex";
 
-    setTimeout(() => {
-      const score = Math.round(fakeMatchScore(name, dreamJob, major, mbti));
+    try {
+      // ⭐ 서버로 보내는 JSON 데이터
+      const payload = {
+        name,
+        gender,
+        major,
+        mbti,
+        interest,
+        dreamJob
+      };
 
+      // ⭐ fetch로 서버에 POST 요청 보내기
+      const response = await fetch(`${SERVER_URL}/analyze`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error("서버 응답 오류");
+      }
+
+      // ⭐ 서버에서 받은 결과(JSON)
+      const data = await response.json();
+
+      const score = data.matchPercent ?? 0;
+
+      // 표시
       matchPercentText.textContent = score + "%";
       matchBarFill.style.width = score + "%";
 
-      recommendedJob.textContent =
-        score < 60 ? "데이터 분석가" : dreamJob;
+      recommendedJob.textContent = data.recommendedJob || "–";
+      reasonText.textContent = data.reason || "분석 결과를 가져오지 못했습니다.";
 
       reasonText.classList.remove("placeholder-text");
       reasonText.classList.add("reason-text");
-      reasonText.textContent =
-        `${name}님의 입력 정보를 기반으로 분석했어요!\n\n` +
-        `- 전공: ${major}\n` +
-        `- MBTI: ${mbti || "미작성"}\n` +
-        `- 관심 분야: ${interest || "미작성"}\n` +
-        `- 희망 직종: ${dreamJob}\n\n` +
-        `${name}님은 위와 같은 성향을 가지고 있어요. 직업 적합도를 고려했을 때 ` +
-        `${score}% 정도의 일치도를 보이는 것으로 분석됩니다 ✨`;
 
       resultTitle.innerHTML = `<span class="name-highlight">${name}</span>님의 분석 결과`;
 
+    } catch (error) {
+      console.error(error);
+      alert("서버 연결에 실패했습니다. Replit Run 상태를 확인해주세요!");
+    } finally {
       loadingArea.style.display = "none";
-    }, 900);
+    }
   });
 
+  // ⭐ 초기화 버튼
   resetBtn.addEventListener("click", () => {
     form.reset();
     matchPercentText.textContent = "– %";
     matchBarFill.style.width = "0%";
     recommendedJob.textContent = "–";
     resultTitle.textContent = "결과가 여기에 표시됩니다 ✨";
+
     reasonText.classList.remove("reason-text");
     reasonText.classList.add("placeholder-text");
     reasonText.textContent = "왼쪽에 정보를 입력하면, 직업 분석 결과가 여기에 귀엽게 표시됩니다 😊";
   });
 </script>
 
+
 </body>
 </html>
+
